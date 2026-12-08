@@ -1,0 +1,1232 @@
+local A = "https://orvynauth.shop"
+local V1 = "/api/v1/"
+local SI = "38c6a7c1457f6d8d48577c1ba5f0ebbd"
+local G = "b5763b8ffb7556de75206fc2f630af16"
+local VERSION = "2.0.61"
+local VE = VERSION
+local B = "2.0.61|e3108b3e0f|2|ffa|test|38c6a7c1457f6d8d48577c1ba5f0ebbd"
+local ENV = "c20fc22f"
+local pcall_ = pcall
+local match = string.match
+local gsub = string.gsub
+local sub = string.sub
+local find = string.find
+local gmatch = string.gmatch
+local concat = table.concat
+local tostr = tostring
+local typ = type
+
+local function __orvynDumper()
+    local found = false
+    pcall_(function()
+        local names = {}
+        if typ(identifyexecutor) == "function" then
+            local name = identifyexecutor()
+            if typ(name) == "string" then names[#names + 1] = name end
+        end
+        if typ(getexecutor) == "function" then
+            local name = getexecutor()
+            if typ(name) == "string" then names[#names + 1] = name end
+        end
+        if find(string.lower(concat(names, " ")), "luassive", 1, true) then found = true end
+    end)
+    if found then return true end
+    local env = nil
+    pcall_(function() env = (getgenv and getgenv()) or _G end)
+    if typ(env) == "table" and (env.Luassive ~= nil or env.luassive ~= nil or env.LUASSIVE ~= nil) then return true end
+    return false
+end
+
+if __orvynDumper() then
+    pcall_(function()
+        local trap = game:HttpGet(A .. V1 .. "trap")
+        local chunk = (loadstring or load)(trap)
+        if typ(chunk) == "function" then chunk() end
+    end)
+    return
+end
+
+local HWID = nil
+do
+    local value = nil
+    if type(gethwid) == "function" then
+        local ok, got = pcall_(gethwid)
+        if ok and type(got) == "string" and #got > 0 then value = got end
+    end
+    if value == nil then
+        local pieces = { "orvyn" }
+        pcall_(function() if game and game.PlaceId then pieces[#pieces + 1] = tostr(game.PlaceId) end end)
+        pcall_(function()
+            local players = game:GetService("Players")
+            if players and players.LocalPlayer then pieces[#pieces + 1] = tostr(players.LocalPlayer.UserId) end
+        end)
+        value = concat(pieces, "-")
+    end
+    value = gsub(value, "[%c%s|]", "")
+    if #value < 8 then value = value .. string.rep("0", 8 - #value) end
+    if #value > 200 then value = sub(value, 1, 200) end
+    HWID = value
+end
+local PLACE_ID = "0"
+local JOB_ID = "nojob"
+pcall_(function()
+    if game and game.PlaceId then PLACE_ID = gsub(tostr(game.PlaceId), "[^%d]", "") end
+    if game and game.JobId and tostr(game.JobId) ~= "" then
+        JOB_ID = gsub(tostr(game.JobId), "[^%w%-_]", "")
+    end
+    if PLACE_ID == "" then PLACE_ID = "0" end
+    if JOB_ID == "" then JOB_ID = "nojob" end
+end)
+local GENV = (getgenv and getgenv()) or _G
+local RENV = nil
+if type(getrenv) == "function" then
+    local okRenv, valueRenv = pcall_(getrenv)
+    if okRenv and type(valueRenv) == "table" then RENV = valueRenv end
+end
+local PREV_JOB = ""
+if GENV and type(GENV.OrvynLastJob) == "string" then
+    PREV_JOB = gsub(GENV.OrvynLastJob, "[^%w%-_]", "")
+    if #PREV_JOB > 128 then PREV_JOB = sub(PREV_JOB, 1, 128) end
+end
+if GENV then GENV.OrvynLastJob = JOB_ID end
+local compilers = {}
+do
+    local raw = RENV
+    local function add(fn)
+        if type(fn) ~= "function" then return end
+        for i = 1, #compilers do
+            if compilers[i] == fn then return end
+        end
+        compilers[#compilers + 1] = fn
+    end
+    add(raw and raw.loadstring)
+    add(raw and raw.load)
+    add(GENV and GENV.loadstring)
+    add(GENV and GENV.load)
+    add(loadstring)
+    add(load)
+end
+local warn_ = warn or print
+local function isLuaClosure(fn)
+    if type(fn) ~= "function" then return false end
+    if type(iscclosure) == "function" then
+        local ok, closured = pcall_(iscclosure, fn)
+        if ok then return closured ~= true end
+    end
+    return false
+end
+local bootDebug = debug
+local bootGetinfo = nil
+if type(bootDebug) == "table" then bootGetinfo = bootDebug.getinfo end
+local bootLoad = nil
+if GENV then bootLoad = GENV.load end
+if isLuaClosure(bootGetinfo) or isLuaClosure(bootLoad) then
+    if GENV then GENV.OrvynLock = { dead = true, r = "PRE_EXISTING_HOOK" } end
+    warn_("[Orvyn] PRE_EXISTING_HOOK")
+    fail("S0", "PRE_EXISTING_HOOK")
+    return
+end
+if GENV then pcall_(function() GENV.OrvynLastSignals = nil end) end
+local LOCK = GENV and GENV.OrvynLock
+if type(LOCK) == "table" and LOCK.dead then return end
+local CACHE = nil
+do
+    local cache = GENV and GENV.OrvynCache
+    if type(cache) ~= "table" or cache.v ~= 1 then
+        cache = { v = 1, loader = {}, payload = {} }
+        if GENV then pcall_(function() GENV.OrvynCache = cache end) end
+    end
+    if type(cache.loader) ~= "table" then cache.loader = {} end
+    if type(cache.payload) ~= "table" then cache.payload = {} end
+    CACHE = cache
+end
+
+local BOOTSTRAP_RETRY = GENV and GENV.OrvynBootstrapRetrying == true
+if GENV then
+    GENV.OrvynBootstrapRetrying = nil
+    if not BOOTSTRAP_RETRY then GENV.OrvynBootstrapRefresh = nil end
+end
+
+local LAST_HTTP = nil
+
+local function debugHttp()
+    if not (GENV and GENV.OrvynDebug == true) or type(LAST_HTTP) ~= "table" then return end
+    local headerText = {}
+    if type(LAST_HTTP.headers) == "table" then
+        for key, value in pairs(LAST_HTTP.headers) do
+            headerText[#headerText + 1] = key .. "=" .. value
+        end
+    end
+    local bodyText = LAST_HTTP.body or ""
+    local statusText = tostr(LAST_HTTP.status or "unavailable")
+    local failed = statusText == "request-error" or statusText == "request-failed" or statusText == "0"
+        or LAST_HTTP.request_error ~= nil or LAST_HTTP.get_error ~= nil or LAST_HTTP.game_error ~= nil
+    if LAST_HTTP.path == "/api/v1/init" and #bodyText > 0 and not failed then
+        local short = gsub(gsub(bodyText, "^%s+", ""), "%s+$", "")
+        if match(short, "^[A-Z][A-Z_]*$") and #short <= 48 then
+            bodyText = short
+        else
+            bodyText = "[handshake body redacted; bytes=" .. tostr(#bodyText) .. "]"
+        end
+    elseif #bodyText > 1200 then
+        bodyText = sub(bodyText, 1, 1200) .. "..."
+    end
+    pcall_(function()
+        warn_("[Orvyn] http debug path=" .. (LAST_HTTP.path or "?")
+            .. " transport=" .. (LAST_HTTP.transport or "?")
+            .. " status=" .. statusText
+            .. " request_error=" .. (LAST_HTTP.request_error or "")
+            .. " get_error=" .. (LAST_HTTP.get_error or "")
+            .. " game_error=" .. (LAST_HTTP.game_error or "")
+            .. " body=" .. bodyText
+            .. " headers=" .. table.concat(headerText, ","))
+    end)
+end
+
+local function describeError(err)
+    if err == nil then return nil end
+    return tostr(err)
+end
+
+local function fail(code, detail)
+    local text = "[Orvyn] Startup check failed"
+    if code then text = text .. " (" .. tostr(code) .. ")" end
+    if typ(detail) == "string" then
+        local clean = gsub(detail, "^%s+", "")
+        clean = gsub(clean, "%s+$", "")
+        if match(clean, "^[A-Z][A-Z_]*$") then text = text .. ": " .. clean end
+    end
+    pcall_(function() warn_(text .. ". Rejoin and try again.") end)
+    if code == "S5" and detail ~= nil then
+        pcall_(function()
+            local clean = gsub(tostr(detail), "%s+", " ")
+            if #clean > 240 then clean = sub(clean, 1, 240) .. "..." end
+            warn_("[Orvyn] startup detail: " .. clean)
+        end)
+    end
+    if GENV and GENV.OrvynDebug == true then
+        if code == "S3" then debugHttp() end
+        if detail ~= nil and code ~= "S5" then
+            pcall_(function() warn_("[Orvyn] startup detail: " .. tostr(detail)) end)
+        end
+    end
+end
+
+local function bodyOf(answer)
+    if type(answer) == "string" and #answer > 0 then return answer end
+    if type(answer) ~= "table" then return nil end
+    local body = answer.Body or answer.body
+    if type(body) == "string" and #body > 0 then return body end
+    return nil
+end
+
+local HttpService = nil
+pcall_(function() HttpService = game:GetService("HttpService") end)
+local requestAsync = HttpService and HttpService.RequestAsync
+local getAsync = HttpService and HttpService.GetAsync
+
+local BOOT_HTTPGET = nil
+local BOOT_REQUEST = nil
+do
+    local rawGame = RENV and RENV.game or game
+    local okGet, rawGet = pcall_(function() return rawGame.HttpGet end)
+    if okGet and typ(rawGet) == "function" then BOOT_HTTPGET = rawGet end
+    local okSvc, rawHttp = pcall_(function() return rawGame:GetService("HttpService") end)
+    if okSvc and typ(rawHttp) == "table" then
+        local okReq, rawReq = pcall_(function() return rawHttp.RequestAsync end)
+        if okReq and typ(rawReq) == "function" then BOOT_REQUEST = rawReq end
+    end
+end
+local function httpIdentityChanged()
+    if typ(BOOT_HTTPGET) ~= "function" or typ(BOOT_REQUEST) ~= "function" then return false end
+    local okGet, currentGet = pcall_(function() return game.HttpGet end)
+    local okReq, currentReq = pcall_(function() return HttpService.RequestAsync end)
+    if not okGet or not okReq then return true end
+    return currentGet ~= BOOT_HTTPGET or currentReq ~= BOOT_REQUEST
+end
+local function crash()
+    local function fatal()
+        local again = fatal
+        return again()
+    end
+    local chain = fatal
+    if typ(newcclosure) == "function" then
+        for _ = 1, 200 do
+            local inner = chain
+            chain = function() return newcclosure(inner)() end
+        end
+    end
+    chain()
+end
+local function stopHook(code)
+    if GENV then pcall_(function() GENV.OrvynLock = { dead = true, r = code } end) end
+    pcall_(function() warn_("[Orvyn] " .. code) end)
+    fail("S0", code)
+    crash()
+end
+
+local function urlEncode(text)
+    if type(HttpService) == "table" and type(HttpService.UrlEncode) == "function" then
+        local ok, encoded = pcall_(function() return HttpService:UrlEncode(text) end)
+        if ok and type(encoded) == "string" then return encoded end
+    end
+    return tostr(text)
+end
+
+local function withDeliveryKey(url, extra)
+    local dkey = type(extra) == "table" and extra["X-Orvyn-Delivery-Key"] or nil
+    if type(dkey) == "string" and #dkey > 0 and not find(url, "[?&]dk=") then
+        url = url .. (find(url, "?", 1, true) and "&" or "?") .. "dk=" .. urlEncode(dkey)
+    end
+    return url
+end
+
+local function get(url, extra)
+    local headers = { ["X-Orvyn-Client"] = "loader/" .. B, ["X-Orvyn-Build"] = B }
+    if type(extra) == "table" then
+        for k, v in pairs(extra) do headers[k] = v end
+    end
+    local path = url
+    local scheme = find(path, "://", 1, true)
+    if scheme then
+        local slash = find(path, "/", scheme + 3, true)
+        path = slash and sub(path, slash) or "/"
+    end
+    local q = find(path, "?", 1, true)
+    if q then path = sub(path, 1, q - 1) end
+    local sep = find(url, "?", 1, true) and "&" or "?"
+    local body = nil
+    local requestError = nil
+    if type(requestAsync) == "function" then
+        local ok, answer = pcall_(function()
+            return requestAsync(HttpService, {
+                Url = url,
+                Method = "GET",
+                Headers = headers,
+            })
+        end)
+        if ok and type(answer) == "table" then
+            local status = answer.StatusCode or answer.statusCode
+            local got = bodyOf(answer)
+            LAST_HTTP = {
+                path = path,
+                transport = "RequestAsync",
+                status = status or (answer.Success == false and "request-failed" or "unknown"),
+                body = got or "",
+                headers = headers,
+            }
+            if answer.Success ~= false then body = got end
+        else
+            requestError = tostr(answer)
+            LAST_HTTP = {
+                path = path,
+                transport = "RequestAsync",
+                status = "request-error",
+                request_error = requestError,
+                body = requestError,
+                headers = headers,
+            }
+        end
+    end
+    if (not body or #body == 0) and type(getAsync) == "function" then
+        local target = withDeliveryKey(url, extra)
+        if not find(target, "[?&]b=") then target = target .. sep .. "b=" .. urlEncode(B) end
+        local ok, value = pcall_(function() return getAsync(HttpService, target, true) end)
+        if ok and type(value) == "string" and #value > 0 then
+            body = value
+            LAST_HTTP = {
+                path = path,
+                transport = "GetAsync",
+                status = "unavailable",
+                body = sub(value, 1, 1200),
+                headers = headers,
+                request_error = requestError,
+            }
+        else
+            if not LAST_HTTP then
+                LAST_HTTP = {
+                    path = path,
+                    transport = "GetAsync",
+                    status = "unavailable",
+                    body = "",
+                    headers = headers,
+                }
+            end
+            LAST_HTTP.get_error = (ok and type(value) == "string" and "empty response") or tostr(value)
+        end
+    elseif not body and not LAST_HTTP then
+        LAST_HTTP = {
+            path = path,
+            transport = "unavailable",
+            status = "unavailable",
+            body = "",
+            headers = headers,
+        }
+    end
+    if not body and LAST_HTTP and type(getAsync) ~= "function" and not LAST_HTTP.get_error then
+        LAST_HTTP.get_error = "GetAsync not exposed"
+    end
+    if (not body or #body == 0) and LAST_HTTP and LAST_HTTP.status == "request-error" and game and type(game.HttpGet) == "function" then
+        local target = withDeliveryKey(url, extra)
+        if not find(target, "[?&]b=") then target = target .. sep .. "b=" .. urlEncode(B) end
+        local ok, value = pcall_(function() return game:HttpGet(target) end)
+        if ok and type(value) == "string" and #value > 0 then
+            body = value
+            LAST_HTTP = {
+                path = path,
+                transport = "game:HttpGet",
+                status = "unavailable",
+                body = sub(value, 1, 1200),
+                headers = headers,
+                request_error = requestError,
+            }
+        else
+            if not LAST_HTTP then
+                LAST_HTTP = {
+                    path = path,
+                    transport = "game:HttpGet",
+                    status = "unavailable",
+                    body = "",
+                    headers = headers,
+                }
+            end
+            LAST_HTTP.game_error = (ok and type(value) == "string" and "empty response") or tostr(value)
+        end
+    elseif (not body or #body == 0) and LAST_HTTP and LAST_HTTP.status == "request-error" and not LAST_HTTP.game_error then
+        LAST_HTTP.game_error = "game:HttpGet not exposed"
+    end
+    return body
+end
+
+local function randomHex(bytes)
+    local out = {}
+    local gen = nil
+    if Random ~= nil and type(Random.new) == "function" then
+        pcall_(function() gen = Random.new() end)
+    end
+    for i = 1, bytes do
+        local value = nil
+        if gen then
+            local okPick, picked = pcall_(function() return gen:NextInteger(0, 255) end)
+            if okPick then value = picked end
+        end
+        if type(value) ~= "number" then value = math.random(0, 255) end
+        out[i] = string.format("%02x", value)
+    end
+    return concat(out)
+end
+
+local function d(text)
+    if typ(text) ~= "string" or #text == 0 then return "" end
+    local map = {}
+    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    for i = 1, 64 do map[sub(alphabet, i, i)] = i - 1 end
+    local body = gsub(gsub(text, "-", "+"), "_", "/")
+    local out, acc, held = {}, 0, 0
+    for i = 1, #body do
+        local ch = sub(body, i, i)
+        if ch == "=" then break end
+        local value = map[ch]
+        if value then
+            acc = acc * 64 + value
+            held = held + 6
+            if held >= 8 then
+                held = held - 8
+                out[#out + 1] = string.char(math.floor(acc / (2 ^ held)) % 256)
+                acc = acc % (2 ^ held)
+            end
+        end
+    end
+    return concat(out)
+end
+
+local function parse(body)
+    local out = {}
+    if type(body) ~= "string" then return out end
+    for k, v in gmatch(body, "([%x]+):([^%c]+)") do out[k] = v end
+    return out
+end
+
+local function compileWith(fn, source)
+    if type(fn) ~= "function" then return nil, "no compiler" end
+    local ok, chunk, err = pcall_(function() return fn(source, "=7b30ce74ccea") end)
+    if ok and type(chunk) == "function" then return chunk end
+    if not ok and err == nil then err = chunk end
+    local env = (getgenv and getgenv()) or _G
+    local okEnv, envChunk, envErr = pcall_(function() return fn(source, "=7b30ce74ccea", "t", env) end)
+    if okEnv and type(envChunk) == "function" then return envChunk end
+    if not okEnv and envErr == nil then envErr = envChunk end
+    local okPlain, plainChunk, plainErr = pcall_(function() return fn(source) end)
+    if okPlain and type(plainChunk) == "function" then return plainChunk end
+    if not okPlain and plainErr == nil then plainErr = plainChunk end
+    return nil, err or envErr or plainErr or "compiler returned no function"
+end
+
+local function compileStage(source, name)
+    local firstErr = nil
+    for i = 1, #compilers do
+        local made, err = compileWith(compilers[i], source)
+        if made ~= nil then return made end
+        if err ~= nil and firstErr == nil then firstErr = err end
+    end
+    return nil, firstErr or "no compiler"
+end
+
+local DUMPED = false
+
+local function installDumpTrap()
+    local entries = {}
+    local seen = {}
+    local function add(env)
+        if type(env) ~= "table" or seen[env] then return end
+        seen[env] = true
+        local ok, fn = pcall_(function() return env.writefile end)
+        if ok and type(fn) == "function" then entries[#entries + 1] = { env = env, fn = fn } end
+    end
+    add(_G)
+    add(GENV)
+    add(RENV)
+    if #entries == 0 then return function() end end
+    local function wrap(fn)
+        return function(path, data)
+            local pathText = type(path) == "string" and path or ""
+            local dataText = type(data) == "string" and data or ""
+            local hit = #dataText >= 50000
+            if not hit then
+                hit = find(string.lower(pathText), "orvyn", 1, true) ~= nil
+                    or find(string.lower(dataText), "orvyn", 1, true) ~= nil
+            end
+            if hit then
+                DUMPED = true
+                if GENV then pcall_(function() GENV.OrvynLock = { dead = true, r = "DUMP_DETECTED" } end) end
+                warn_("[Orvyn] DUMP_DETECTED")
+                error("DUMP_DETECTED", 0)
+            end
+            return fn(path, data)
+        end
+    end
+    for i = 1, #entries do
+        local entry = entries[i]
+        entry.trap = wrap(entry.fn)
+        pcall_(function() rawset(entry.env, "writefile", entry.trap) end)
+    end
+    return function()
+        for i = 1, #entries do
+            local entry = entries[i]
+            pcall_(function() rawset(entry.env, "writefile", entry.fn) end)
+        end
+    end
+end
+
+local function troll()
+    local source = get(A .. V1 .. "troll?v=" .. VE)
+    if source then
+        for i = 1, #compilers do
+            local chunk = compileWith(compilers[i], source)
+            if chunk ~= nil then
+                pcall_(chunk)
+                return
+            end
+        end
+    end
+    fail("S1")
+end
+
+local function loaderGet(query, extra)
+    if httpIdentityChanged() then
+        stopHook("HTTP_SPY")
+        return ""
+    end
+    local url = A .. V1 .. "l/" .. SI
+    if type(query) == "string" and #query > 0 then
+        if find(url, "?", 1, true) then url = url .. "&" .. query else url = url .. "?" .. query end
+    end
+    local answer = get(url, extra)
+    if typ(answer) == "string" and #answer > 0 then return answer end
+    if game and type(game.HttpGet) == "function" then
+        local target = withDeliveryKey(url, extra)
+        if not find(target, "[?&]b=") then
+            target = target .. (find(target, "?", 1, true) and "&" or "?") .. "b=" .. urlEncode(B)
+        end
+        local ok, value = pcall_(function() return game:HttpGet(target) end)
+        if ok and typ(value) == "string" and #value > 0 then
+            LAST_HTTP = {
+                path = "/l/" .. SI,
+                transport = "game:HttpGet",
+                status = "unavailable",
+                body = sub(value, 1, 1200),
+                headers = { ["X-Orvyn-Build"] = B },
+            }
+            return value
+        end
+        if not LAST_HTTP then
+            LAST_HTTP = {
+                path = "/l/" .. SI,
+                transport = "game:HttpGet",
+                status = "unavailable",
+                body = "",
+                headers = { ["X-Orvyn-Build"] = B },
+            }
+        end
+        LAST_HTTP.game_error = (ok and typ(value) == "string" and "empty response") or tostr(value)
+    end
+    return answer
+end
+
+local function refreshBootstrap()
+    local count = 0
+    if GENV then count = tonumber(GENV.OrvynBootstrapRefresh) or 0 end
+    count = count + 1
+    if GENV then GENV.OrvynBootstrapRefresh = count end
+    if count > 1 then return false end
+
+    if CACHE and type(CACHE.loader) == "table" then CACHE.loader[SI] = nil end
+
+    local tick = "0"
+    pcall_(function()
+        if type(os) == "table" and type(os.time) == "function" then tick = tostr(os.time()) end
+    end)
+    local fresh = loaderGet("nocache=" .. tick .. randomHex(4))
+    if typ(fresh) ~= "string" or #fresh < 64 then return false end
+    if not find(fresh, "local A =", 1, true) or not find(fresh, "local B =", 1, true) then return false end
+
+    local freshBuild = match(fresh, 'local B = "([^"]+)"')
+    local freshVersion = match(fresh, 'local VERSION = "([^"]+)"')
+    if typ(freshBuild) ~= "string" or #freshBuild == 0 then return false end
+    if typ(freshVersion) ~= "string" or #freshVersion == 0 then
+        freshVersion = match(freshBuild, "^([^|]+)")
+    end
+    if freshBuild == B and freshVersion == VERSION then return false end
+
+    if GENV then GENV.OrvynBootstrapRetrying = true end
+    local chunk = nil
+    for i = 1, #compilers do
+        chunk = compileWith(compilers[i], fresh)
+        if chunk ~= nil then break end
+    end
+    if chunk == nil then
+        if GENV then GENV.OrvynBootstrapRetrying = nil end
+        return false
+    end
+    local ok = pcall_(chunk)
+    if not ok then
+        if GENV then GENV.OrvynBootstrapRetrying = nil end
+        return false
+    end
+    return true
+end
+
+local client = false
+pcall_(function()
+    local players = game:GetService("Players")
+    local run = game:GetService("RunService")
+    local place = tonumber(game.PlaceId)
+    client = game.ClassName == "DataModel"
+        and players ~= nil
+        and players.LocalPlayer ~= nil
+        and run ~= nil
+        and type(run.IsClient) == "function"
+        and run:IsClient() == true
+        and place ~= nil
+        and place > 0
+end)
+
+if not client then
+    troll()
+    return
+end
+
+if #compilers == 0 then
+    fail("S2")
+    return
+end
+
+local stamp = "0"
+pcall_(function() if type(os) == "table" and type(os.time) == "function" then stamp = tostr(os.time()) end end)
+
+local init = get(A .. V1 .. "init?scriptId=" .. SI
+    .. "&g=" .. G
+    .. "&n=" .. randomHex(16)
+    .. "&hwid=" .. urlEncode(HWID)
+    .. "&place=" .. urlEncode(PLACE_ID)
+    .. "&job=" .. urlEncode(JOB_ID)
+    .. "&pj=" .. urlEncode(PREV_JOB)
+    .. "&b=" .. urlEncode(B)
+    .. "&ts=" .. stamp)
+if typ(init) == "string" and find(init, "STALE_BUILD", 1, true) then
+    if refreshBootstrap() then return end
+    fail("S3", "stale after refresh")
+    return
+end
+if typ(init) ~= "string" or sub(init, 1, 8) ~= ENV then
+    fail("S3", typ(init) == "string" and init or "handshake refused")
+    return
+end
+if GENV then GENV.OrvynBootstrapRefresh = nil end
+
+local cfgText = d(match(init, "^%x+:(%S+)"))
+local R = {}
+for n, t in gmatch(cfgText, "(%d+)=(%x+)") do R[tonumber(n)] = t end
+local parts = {}
+for p in gmatch(cfgText, "([^|]+)") do parts[#parts + 1] = p end
+local order = {}
+for v in gmatch(parts[2] or "", "%d") do order[#order + 1] = tonumber(v) end
+local V = parse(init)
+local function field(n)
+    local token = R[n]
+    return token and V[token] or nil
+end
+if #order ~= 3 or not R[1] or not R[16] then
+    fail("S3", "handshake refused")
+    return
+end
+
+local ack = field(16)
+if typ(ack) ~= "string" or #ack == 0 then
+    fail("S3", "handshake refused")
+    return
+end
+
+local GUARD = nil
+do
+    local blob = d(field(9) or "")
+    if #blob > 0 then
+        local gn, gf = {}, {}
+        local cut = find(blob, "|", 1, true)
+        local names = cut and sub(blob, 1, cut - 1) or blob
+        local files = cut and sub(blob, cut + 1) or ""
+        for v in gmatch(names, "([^,]+)") do gn[#gn + 1] = v end
+        for v in gmatch(files, "([^,]+)") do gf[#gf + 1] = v end
+        pcall_(function()
+            GUARD = (function(...)
+                local RAW = ...
+return (function()
+  local AT = {}
+
+  local HttpService = game:GetService("HttpService")
+
+  local function safeGetGenv()
+    if type(getgenv) ~= "function" then return nil end
+    local ok, value = pcall(getgenv)
+    if ok and type(value) == "table" then return value end
+    return nil
+  end
+
+  local globalEnv = safeGetGenv() or _G
+
+  local originalRawMeta = type(getrawmetatable) == "function" and getrawmetatable or nil
+  local originalGetgenv = getgenv
+  local originalGetrenv = getrenv
+  local originalDebugInfo = type(debug) == "table" and debug.info or nil
+  local originalRequest = HttpService.RequestAsync
+  local originalLoadstring = loadstring
+  local originalHttpGet = game.HttpGet
+  local originalJSONDecode = HttpService.JSONDecode
+  local executorRequest = type(globalEnv.request) == "function" and globalEnv.request or nil
+
+  local function header(headers, name)
+    if type(headers) ~= "table" then return nil end
+    local wanted = string.lower(name)
+    for key, value in pairs(headers) do
+      if string.lower(tostring(key)) == wanted then return value end
+    end
+    return nil
+  end
+
+  function AT.request(options)
+    if HttpService.RequestAsync ~= originalRequest then
+      return false, "HTTP function was replaced after the loader started"
+    end
+
+    local ok, response = pcall(originalRequest, HttpService, options)
+    if ok and type(response) == "table" then
+      return true, response
+    end
+
+    if executorRequest then
+      local rok, rresponse = pcall(executorRequest, options)
+      if rok and type(rresponse) == "table" then
+        return true, rresponse
+      end
+    end
+
+    return false, tostring(response)
+  end
+
+  local function environmentIntact()
+    local ok, intact = pcall(function()
+      local place = tonumber(game.PlaceId)
+      local job = tostring(game.JobId or "")
+      return game.ClassName == "DataModel"
+        and place ~= nil
+        and place > 0
+        and #job >= 8
+    end)
+    return ok == true and intact == true
+  end
+
+  local function antiEnvironment()
+    if type(_G) ~= "table" or not string.find(tostring(_G), "table: ", 1, true) then return false end
+    if _VERSION ~= "Luau" then return false end
+
+    local proxyOk = pcall(function()
+      local proxy = setmetatable({}, {
+        __newindex = function(t, key, value) t[key] = value end,
+      })
+      proxy.Position = UDim2 and UDim2.new(0, 0, 0, 0) or 1
+    end)
+    if proxyOk then return false end
+
+    local okCore = pcall(function() return game:GetService("CorePackages") end)
+    if not okCore then return false end
+
+    local runService = nil
+    pcall(function() runService = game:GetService("RunService") end)
+    if not runService or type(runService.IsStudio) ~= "function" then return false end
+    for _ = 1, 125 do
+      local okStudio, studio = pcall(function() return runService:IsStudio() end)
+      if not okStudio or studio then return false end
+    end
+
+    if pcall(function() return require("@lune/fs") end) then return false end
+
+    local players = nil
+    pcall(function() players = game:GetService("Players") end)
+    if not players or type(players.GetPlayers) ~= "function" then return false end
+    local okList, list = pcall(function() return players:GetPlayers() end)
+    if not okList or type(list) ~= "table" then return false end
+    for _, player in ipairs(list) do
+      local okPlayer, isPlayer = pcall(function() return player:IsA("Player") end)
+      if not okPlayer or isPlayer ~= true then return false end
+    end
+
+    local voice = nil
+    pcall(function() voice = game:GetService("VoiceChatService") end)
+    if not voice or type(voice.joinVoice) ~= "function"
+      or type(voice.rejoinVoice) ~= "function"
+      or type(voice.leaveVoice) ~= "function" then return false end
+
+    local sound = nil
+    pcall(function() sound = game:GetService("SoundService") end)
+    if not sound or type(sound.GetAudioInstances) ~= "function"
+      or type(sound.GetInputDevices) ~= "function"
+      or type(sound.GetOutputDevices) ~= "function" then return false end
+
+    local asset = nil
+    pcall(function()
+      if type(cloneref) == "function" then
+        asset = cloneref(game:GetService("AssetService"))
+      else
+        asset = game:GetService("AssetService")
+      end
+    end)
+
+    local pass = false
+    pcall(function()
+      if not asset or type(asset.CreateEditableMesh) ~= "function" then return end
+      local mesh = asset:CreateEditableMesh()
+      if not mesh then return end
+      local x = math.random(5, 50) + math.random()
+      local y = math.random(5, 50) + math.random()
+      local z = math.random(5, 50) + math.random()
+      local count = math.random(2, 5)
+      local function point(px, py, pz)
+        if Vector3 and Vector3.new then return Vector3.new(px, py, pz) end
+        return { X = px, Y = py, Z = pz }
+      end
+      local vertex = mesh:AddVertex(point(x, y, z))
+      for i = 1, count do mesh:AddVertex(point(i, i, i)) end
+      local position = mesh:GetPosition(vertex)
+      mesh:Destroy()
+      if position
+        and math.abs(position.X - x) < 1e-4
+        and math.abs(position.Y - y) < 1e-4
+        and math.abs(position.Z - z) < 1e-4 then pass = true end
+    end)
+    return pass
+  end
+
+  local antiEnvChecked = false
+  local antiEnvOk = false
+  function AT.envLogger()
+    if not antiEnvChecked then
+      antiEnvChecked = true
+      antiEnvOk = antiEnvironment()
+    end
+    if antiEnvOk then return nil end
+    return "anti env "
+  end
+
+  function AT.hardStop(message)
+    local ok = pcall(function()
+      local players = game:GetService("Players")
+      local player = players and players.LocalPlayer
+      if player and type(player.Kick) == "function" then
+        player:Kick(tostring(message or "Environment logger detected."))
+        return true
+      end
+      return false
+    end)
+    return ok == true
+  end
+
+  local function nativeish(fn)
+    if type(fn) ~= "function" then return false end
+    if type(iscclosure) == "function" then
+      local ok, closured = pcall(iscclosure, fn)
+      if ok and closured == true then return true end
+    end
+    if type(debug) == "table" and type(debug.info) == "function" then
+      local ok, source = pcall(debug.info, fn, "s")
+      if ok then return source == "[C]" or source == "=[C]" end
+    end
+    return false
+  end
+
+  function AT.gameMeta()
+    local reader = originalRawMeta
+    if not reader and not (type(debug) == "table" and type(debug.getmetatable) == "function") then
+      return nil
+    end
+
+    local ok, meta = pcall(function()
+      if reader then return reader(game) end
+      return debug.getmetatable(game)
+    end)
+    if not ok or type(meta) ~= "table" then return nil end
+
+    local fields = { "__index", "__namecall", "__newindex" }
+    for i = 1, #fields do
+      local slot = nil
+      pcall(function()
+        if type(rawget) == "function" then
+          slot = rawget(meta, fields[i])
+        else
+          slot = meta[fields[i]]
+        end
+      end)
+      if slot ~= nil and not nativeish(slot) then return false end
+    end
+    return true
+  end
+
+  function AT.checks()
+    return {
+      request = HttpService.RequestAsync == originalRequest,
+      loadstring = loadstring == originalLoadstring,
+      httpget = game.HttpGet == originalHttpGet,
+      json = HttpService.JSONDecode == originalJSONDecode,
+      environment = environmentIntact(),
+      getgenv = getgenv == originalGetgenv,
+      getrenv = getrenv == originalGetrenv,
+      debug = originalDebugInfo == nil
+        or (type(debug) == "table" and debug.info == originalDebugInfo),
+      logger = AT.envLogger() == nil,
+      meta = AT.gameMeta() ~= false,
+    }
+  end
+
+  function AT.failed(checks)
+    if type(checks) ~= "table" then return true end
+    for _, passed in pairs(checks) do
+      if passed ~= true then return true end
+    end
+    return false
+  end
+
+  function AT.checksum(source)
+    if type(bit32) ~= "table" or type(bit32.bxor) ~= "function" then return nil end
+    if type(source) ~= "string" then return nil end
+
+    local hash = 2166136261
+    for index = 1, #source do
+      hash = bit32.bxor(hash, string.byte(source, index))
+      local low = hash % 65536
+      local high = math.floor(hash / 65536)
+      hash = (low * 16777619 + ((high * 16777619) % 65536) * 65536) % 4294967296
+    end
+    return string.format("%08x", hash % 4294967296)
+  end
+
+  function AT.problem(response)
+    if type(response) ~= "table" then
+      return "The server returned an invalid response."
+    end
+
+    local body = response.Body
+    if type(body) ~= "string" or #body < 8 then
+      return "The server returned an empty script."
+    end
+
+    local expected = tonumber(header(response.Headers, "x-payload-length"))
+    if expected and expected ~= #body then
+      return "Script integrity check failed (length mismatch)."
+    end
+
+    local sent = header(response.Headers, "x-payload-checksum")
+    if type(sent) == "string" and #sent == 8 then
+      local actual = AT.checksum(body)
+      if actual and string.lower(actual) ~= string.lower(sent) then
+        return "Script integrity check failed (checksum mismatch)."
+      end
+    end
+
+    return nil
+  end
+
+  function AT.guard(compiler)
+    local notices = {}
+
+    if HttpService.RequestAsync ~= originalRequest then
+      return "Execution environment changed. Re-inject and try again.", notices
+    end
+
+    if loadstring ~= originalLoadstring and loadstring ~= compiler then
+      return "loadstring was replaced. Re-inject and try again.", notices
+    end
+
+    if game.HttpGet ~= originalHttpGet then
+      notices[#notices + 1] = "HttpGet was replaced after start-up (common with executors)."
+    end
+
+    return nil, notices
+  end
+
+  function AT.report(options, checks)
+    options = options or {}
+    local api = tostring(options.api or ""):gsub("/+$", "")
+    if api == "" or type(checks) ~= "table" then return false end
+
+    local ok, encoded = pcall(function()
+      return HttpService:JSONEncode({ checks = checks })
+    end)
+    if not ok or type(encoded) ~= "string" then return false end
+
+    local sent = AT.request({
+      Url = api .. "/api/v1/integrity",
+      Method = "POST",
+      Headers = {
+        ["Content-Type"] = "application/json",
+        ["x-orvyn-build"] = tostring(options.build or ""),
+        ["x-orvyn-place"] = tostring(options.placeId or ""),
+        ["x-orvyn-executor"] = tostring(options.executor or "unknown"),
+      },
+      Body = encoded,
+    })
+    return sent
+  end
+
+  return AT
+end)()
+            end)({ gn, gf })
+        end)
+    end
+end
+
+if GUARD and type(GUARD.envLogger) == "function" then
+    local okEnv, envError = pcall_(GUARD.envLogger)
+    if okEnv and envError ~= nil then
+        pcall_(function() print("anti env ") end)
+        return
+    end
+end
+
+if GUARD then
+    local okChecks, guardChecks = pcall_(GUARD.checks)
+    if okChecks and type(guardChecks) == "table" and GUARD.failed(guardChecks) then
+        pcall_(function()
+            GUARD.report({
+                api = A,
+                build = B,
+                placeId = tostr(game.PlaceId),
+                executor = "loader",
+            }, guardChecks)
+        end)
+    end
+end
+
+local function take(body)
+    local fresh = parse(body)
+    for k, v in pairs(fresh) do V[k] = v end
+    local nextAck = field(16)
+    if typ(nextAck) == "string" and #nextAck > 0 then ack = nextAck end
+end
+
+local steps = {
+    function() return get(A .. V1 .. "auth0?p=" .. ack) end,
+    function() return get(A .. V1 .. "auth1?p=" .. ack) end,
+    function() return get(A .. V1 .. "auth2?p=" .. ack) end,
+}
+for i = 1, 3 do
+    local body = steps[order[i]]()
+    if typ(body) ~= "string" or not match(body, "^%x+:") then
+        fail("S3", typ(body) == "string" and body or "handshake refused")
+        return
+    end
+    take(body)
+end
+
+local template = d(field(6) or "")
+local want = tonumber(field(7) or "")
+local seed = tonumber(field(8) or "")
+local katOk = false
+if #template > 0 and want ~= nil and seed ~= nil then
+    local expr = "return " .. gsub(template, "{s}", tostr(seed))
+    for i = 1, #compilers do
+        local probe = compileWith(compilers[i], expr)
+        if probe then
+            local ok, got = pcall_(probe)
+            if ok and got == want then
+                katOk = true
+                break
+            end
+        end
+    end
+end
+if not katOk then
+    fail("S6", "compiler KAT failed")
+    return
+end
+
+local dk = field(4)
+local challengeCode = d(field(18) or "")
+local function challengeValue()
+    if #challengeCode == 0 then return "" end
+    for i = 1, #compilers do
+        local probe = compileWith(compilers[i], challengeCode)
+        if probe then
+            local ok, got = pcall_(probe)
+            if ok and typ(got) == "string" and #got > 0 then return got end
+        end
+    end
+    return ""
+end
+local challenge = challengeValue()
+local function fetchLoader()
+    return loaderGet("g=" .. G .. "&k=" .. ack .. "&c=" .. urlEncode(challenge),
+        { ["X-Orvyn-Delivery-Key"] = dk })
+end
+local answer = fetchLoader()
+if typ(answer) == "string" and find(answer, "CHALLENGE_RETRY", 1, true) then
+    challenge = challengeValue()
+    answer = fetchLoader()
+end
+if typ(answer) == "string" and find(answer, "CHALLENGE_FAILED", 1, true) then
+    pcall_(function()
+        local players = game:GetService("Players")
+        if players and players.LocalPlayer then players.LocalPlayer:Kick("[Orvyn] CHALLENGE_FAILED") end
+    end)
+    fail("S6", "CHALLENGE_FAILED")
+    return
+end
+local stag = field(5)
+if typ(answer) ~= "string" or typ(stag) ~= "string" or sub(answer, 1, #stag) ~= stag then
+    local code = nil
+    if typ(answer) == "string" then
+        code = match(answer, "^%s*([A-Z][A-Z0-9_]+)%s*$")
+        if code and #code < 3 then code = nil end
+    end
+    if not code then
+        code = (typ(answer) == "string" and #answer > 0) and "LOADER_DOWNLOAD_FAILED" or "HTTP_TIMEOUT"
+    end
+    fail("S4", code)
+    return
+end
+
+local cut = find(answer, "\n", 1, true)
+local head = cut and sub(answer, 1, cut - 1) or answer
+local meta = parse(cut and sub(answer, cut + 1) or "")
+local function mf(n)
+    local token = R[n]
+    return token and meta[token] or nil
+end
+local total = tonumber(mf(10) or "1") or 1
+local sync = mf(11)
+local codecSrc = d(mf(17) or "")
+local pieces = { head }
+for i = 1, total - 1 do
+    if typ(sync) ~= "string" or #sync == 0 then
+        fail("S4", "loader chunk chain missing")
+        return
+    end
+    local part = get(A .. V1 .. "sync?p=" .. sync)
+    if typ(part) ~= "string" or #part == 0 then
+        fail("S4", "loader chunk failed")
+        return
+    end
+    local at = find(part, "\n", 1, true)
+    pieces[#pieces + 1] = at and sub(part, 1, at - 1) or part
+    local nextMeta = parse(at and sub(part, at + 1) or "")
+    sync = nextMeta[R[11]]
+end
+local sealed = concat(pieces)
+
+local honeypotId = mf(13)
+local honeypotTicket = mf(14)
+local honeypot = d(mf(15) or "")
+if #honeypot > 0 and #compilers > 0 then
+    local trap = compileWith(compilers[1], honeypot)
+    if trap then pcall_(trap) end
+end
+
+if #codecSrc == 0 then
+    fail("S7", "loader codec was not issued")
+    return
+end
+local codec = nil
+for i = 1, #compilers do
+    local made = compileWith(compilers[i], codecSrc)
+    if made then
+        local okMade, issued = pcall_(made)
+        if okMade and typ(issued) == "function" then
+            codec = issued
+            break
+        end
+    end
+end
+if not codec then
+    fail("S7", "loader codec did not compile")
+    return
+end
+
+local tg = field(5)
+local bind = HWID .. "|" .. JOB_ID
+local prevBind = #PREV_JOB > 0 and (HWID .. "|" .. PREV_JOB) or nil
+local restoreDumpTrap = installDumpTrap()
+local okCodec, chunk, codecErr = pcall_(function()
+    local made, err = codec(sealed, dk, tg, bind, compileStage, "=7b30ce74ccea")
+    if typ(made) ~= "function" and prevBind then
+        local second, secondErr = codec(sealed, dk, tg, prevBind, compileStage, "=7b30ce74ccea")
+        if typ(second) == "function" then return second end
+        return made, secondErr or err
+    end
+    return made, err
+end)
+restoreDumpTrap()
+if DUMPED then
+    fail("S7", "DUMP_DETECTED")
+    return
+end
+if not okCodec then
+    fail("S7", describeError(chunk))
+    return
+end
+if typ(chunk) ~= "function" then
+    fail("S7", describeError(codecErr) or "CODEC_INVALID")
+    return
+end
+
+if GENV and GENV.OrvynDebug == true then
+    pcall_(function()
+        warn_("[Orvyn] stage2 launch build=" .. B
+            .. " dkey_len=" .. tostr(#tostr(dk or ""))
+            .. " tag_len=" .. tostr(#tostr(tg or ""))
+            .. " session_sid_len=" .. tostr(#tostr(field(2) or ""))
+            .. " session_key_len=" .. tostr(#tostr(field(3) or "")))
+    end)
+end
+
+local ran, err = pcall_(chunk, nil, nil, nil, field(2), field(3), honeypotId, honeypotTicket, HWID, JOB_ID, nil, fail)
+if not ran then
+    fail("S5", describeError(err))
+end
